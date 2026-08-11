@@ -257,6 +257,43 @@ php artisan test        # runs against an in-memory SQLite database
 vendor/bin/pint         # code style
 ```
 
+## Docker
+
+The whole stack runs with one command — no PHP, Composer or MySQL needed on the host:
+
+```bash
+docker compose up --build
+```
+
+Then open **http://localhost:8080/swagger**. The API is at `http://localhost:8080/api/v1`, and the credentials are `test@example.com` / `password`.
+
+| File | What it does |
+| --- | --- |
+| [Dockerfile](Dockerfile) | `php:8.4-apache` with `pdo_mysql`, `zip` and `opcache`; Apache serves `public/` with `AllowOverride All` so Laravel's `.htaccess` works |
+| [docker/entrypoint.sh](docker/entrypoint.sh) | Creates `.env` and the app key, waits for MySQL, migrates, seeds the API user, then hands off to Apache |
+| [docker-compose.yml](docker-compose.yml) | The app plus MySQL 8, with a named volume for the data |
+| [.dockerignore](.dockerignore) | Keeps `vendor/`, `.env` and build output out of the image |
+
+Notes on how it is wired:
+
+- **Config comes from the environment.** Laravel reads real environment variables before `.env`, so the `DB_*` values in `docker-compose.yml` win over the file the entrypoint creates. Change the database there, not in `.env`.
+- **The app waits for MySQL.** Compose holds the app back until the database healthcheck passes, and the entrypoint still retries `migrate` for up to a minute in case the first connection loses the race.
+- **The API user is seeded on every start.** There is no registration endpoint, so without an account nothing is callable. [ApiUserSeeder](database/seeders/ApiUserSeeder.php) uses `firstOrCreate`, so restarts do not trip the unique constraint on `users.email`.
+- **Demo data is opt-in.** Set `SEED_DEMO_DATA=true` in the compose file for a first run, or later:
+  ```bash
+  docker compose exec app php artisan db:seed
+  ```
+- Dev dependencies are installed in the image on purpose: Scribe serves `/docs` and `swagger-api/swagger-ui` provides the assets for `/swagger`. Add `--no-dev` to the `composer install` in the Dockerfile for a slimmer image without the documentation.
+
+Useful commands:
+
+```bash
+docker compose exec app php artisan migrate:status
+docker compose exec app php artisan test
+docker compose logs -f app
+docker compose down -v          # also drops the database volume
+```
+
 ## Continuous integration
 
 [Jenkinsfile](Jenkinsfile) defines a four-stage declarative pipeline: **Install** (composer), **Prepare** (`.env` + app key), **Code style** (Pint in check mode) and **Tests**.

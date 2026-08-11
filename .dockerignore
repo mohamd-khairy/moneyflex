@@ -1,0 +1,30 @@
+# Rebuilt inside the image
+/vendor
+/node_modules
+/public/vendor/swagger-ui
+
+# Host-specific or generated
+.env
+.env.backup
+.env.production
+/build
+/storage/logs/*.log
+/storage/framework/cache/data/*
+/storage/framework/sessions/*
+/storage/framework/views/*.php
+/storage/*.key
+# Keep the directory markers: Laravel expects these folders to exist.
+!**/.gitignore
+/database/database.sqlite
+.phpunit.result.cache
+/.phpunit.cache
+
+# Not needed at runtime
+/.git
+/.github
+/.idea
+/.vscode
+Dockerfile
+.dockerignore
+docker-compose.yml
+Jenkinsfile
